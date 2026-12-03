@@ -1,9 +1,10 @@
 // ==UserScript==
 // @name         Panduan Kolom Competency V2 - Matrix Builder
 // @namespace    linovhr-functional-guide
-// @version      0.1.0
+// @version      0.2.0
 // @description  Penjelasan kolom yang punya aturan tersembunyi di Competency Matrix Builder (lock, revision, movement).
 // @match        file:///*competency-v2-flow/*
+// @match        https://ui.dauslab.me/*
 // @match        https://peoplehubstage.automation.omron.com/admin/*
 // @run-at       document-idle
 // @grant        none
@@ -25,7 +26,7 @@
   // ponytail: tebakan via teks, ganti ke regex URL setelah route FE Competency V2 ada.
   const PAGE_MARKERS = ['Competency Standard', 'Job Attribute Criteria', 'Eligible Employee', 'Applied Employee'];
 
-  const CANDIDATE_SELECTOR = 'th, label, .card__title, .sum__lbl';
+  const CANDIDATE_SELECTOR = 'th, label, .card__title, .sum__lbl, .rs-head';
 
   // ---- KAMUS-START ----------------------------------------------------------
   const KAMUS = [
@@ -63,6 +64,17 @@
       formula: '', example: '', status: 'draft', catatan: '' },
     { id: 'CMX-R-03', label: 'Used By Assessment',
       definition: 'Assign form published yang memakai revision ini. Jika terisi, revision terkunci dan matrix tidak bisa dihapus.',
+      formula: '', example: '', status: 'draft', catatan: '' },
+
+    // Pill di judul matrix (ui.dauslab.me): dicocokkan lewat selector, bukan teks label.
+    { id: 'CMX-P-01', label: 'Revision (R1, R2, …)', selector: '[data-cv2-live-rev]',
+      definition: 'Nomor revision Competency Standard matrix ini. Assessment merujuk ke revision, bukan ke matrix; satu revision dipakai lintas tahun sampai Competency Standard-nya diubah.',
+      formula: '', example: '', status: 'draft', catatan: 'Klik untuk melihat riwayat revision.' },
+    { id: 'CMX-P-02', label: 'Version (v1, v2, …)', selector: '[data-cv2-live-ver]',
+      definition: 'Versi kompetensi yang dipakai. Revision yang belum terkunci ikut versi terbaru; revision terkunci tetap memakai versinya.',
+      formula: '', example: '', status: 'draft', catatan: 'Klik untuk melihat riwayat versi.' },
+    { id: 'CMX-P-03', label: 'Locked', selector: '[data-cv2-live-rev] + span, [data-cv2-live-ver] + span',
+      definition: 'Revision/versi ini sudah dipakai (assessment published atau matrix) sehingga tidak diubah di tempat. Menyimpan perubahan akan membuat revision/versi baru; data lama tetap memakai yang terkunci.',
       formula: '', example: '', status: 'draft', catatan: '' },
 
     // Detail - Eligible Employee
@@ -128,7 +140,24 @@
     return PAGE_MARKERS.some((m) => txt.includes(m));
   }
 
-  const byLabel = new Map(KAMUS.filter((e) => e.status !== 'unknown').map((e) => [e.label, e]));
+  const live = KAMUS.filter((e) => e.status !== 'unknown');
+  const byLabel = new Map(live.filter((e) => !e.selector).map((e) => [e.label, e]));
+  const bySelector = live.filter((e) => e.selector);
+
+  function attach(el, entry, withIcon) {
+    el.dataset.cmxg = entry.id;
+    el.classList.add('cmxg-target');
+    if (withIcon) {
+      const icon = document.createElement('span');
+      icon.className = 'cmxg-icon';
+      // Jangan sampai klik ikon memicu sort kolom.
+      icon.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); });
+      el.appendChild(icon);
+    }
+    el.removeAttribute('title'); // hindari tooltip ganda dengan title bawaan
+    el.addEventListener('mouseenter', () => showTip(entry, el));
+    el.addEventListener('mouseleave', hideTip);
+  }
 
   function apply() {
     if (!isMatrixPage()) return;
@@ -141,17 +170,12 @@
     document.querySelectorAll(CANDIDATE_SELECTOR).forEach((el) => {
       if (el.dataset.cmxg) return;
       const entry = byLabel.get(ownText(el));
-      if (!entry) return;
-      el.dataset.cmxg = entry.id;
-      el.classList.add('cmxg-target');
-      const icon = document.createElement('span');
-      icon.className = 'cmxg-icon';
-      // Jangan sampai klik ikon memicu sort kolom.
-      icon.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); });
-      el.appendChild(icon);
-      el.addEventListener('mouseenter', () => showTip(entry, el));
-      el.addEventListener('mouseleave', hideTip);
+      if (entry) attach(el, entry, true);
     });
+    // Pill kecil: tanpa ikon, cukup underline + tooltip.
+    bySelector.forEach((entry) => document.querySelectorAll(entry.selector).forEach((el) => {
+      if (!el.dataset.cmxg && (entry.id !== 'CMX-P-03' || ownText(el) === 'Locked')) attach(el, entry, false);
+    }));
   }
 
   // Halaman di-render ulang via innerHTML / SPA: pasang ulang setelah DOM tenang.

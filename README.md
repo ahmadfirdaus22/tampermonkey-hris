@@ -5,7 +5,7 @@ Hanya membaca halaman: tidak memanggil API dan tidak mengubah data.
 
 | Script | Halaman |
 |---|---|
-| `panduan-kolom-competency-v2.user.js` | Competency V2 – Competency Matrix Builder |
+| `panduan-kolom-competency-v2.user.js` | Competency V2 – Competency Matrix Builder (ui.dauslab.me, prototype lokal, PeopleHub stage) |
 
 ## Install
 1. Pasang ekstensi [Tampermonkey](https://www.tampermonkey.net/) di Chrome.
